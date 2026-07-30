@@ -1,0 +1,13 @@
+stm32f407\lv_lru.o: ..\LVGL\src\misc\lv_lru.c
+stm32f407\lv_lru.o: ..\LVGL\src\misc\lv_lru.h
+stm32f407\lv_lru.o: ..\LVGL\src\misc\../lv_conf_internal.h
+stm32f407\lv_lru.o: D:\Work\Keil_MDK\Keil_v5\ARM\ARMCC\Bin\..\include\stdint.h
+stm32f407\lv_lru.o: ..\LVGL\src\misc\../lv_conf_kconfig.h
+stm32f407\lv_lru.o: ..\LVGL\examples\porting\../../lv_conf.h
+stm32f407\lv_lru.o: ..\LVGL\src\misc\lv_types.h
+stm32f407\lv_lru.o: D:\Work\Keil_MDK\Keil_v5\ARM\ARMCC\Bin\..\include\stddef.h
+stm32f407\lv_lru.o: ..\LVGL\src\misc\lv_math.h
+stm32f407\lv_lru.o: ..\LVGL\src\misc\lv_mem.h
+stm32f407\lv_lru.o: D:\Work\Keil_MDK\Keil_v5\ARM\ARMCC\Bin\..\include\string.h
+stm32f407\lv_lru.o: ..\LVGL\src\misc\lv_assert.h
+stm32f407\lv_lru.o: ..\LVGL\src\misc\lv_log.h

@@ -47,6 +47,10 @@
 #include "bsp_XPT2046.h"         // 触屏驱动
 #include "bsp_W25Q128.h"         // 外部Flash, 存有触屏的校准数据
 
+#include "lvgl.h"
+#include "lv_port_disp.h"
+#include "lv_port_indev.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -137,33 +141,27 @@ int main(void)
 
     XPT2046_Init(LCD_GetWidth(), LCD_GetHeight(), LCD_GetDir());                        // 触摸检测 初始化; 参数：屏宽、屏高、显示的方向
 
-    // 显示提示，可以自行删除
-    if (LCD_GetDir() == 0)                                                              // 竖屏时的输出提示
-    {
-        LCD_Fill(0, 0, LCD_GetWidth(), LCD_GetHeight(), BLACK);                         // 整个背景填充颜色
-        LCD_String(58, 8, "触 摸 检 测", 24, WHITE, BLACK);                             // 显示标题
-        LCD_Line(0, 38, 240, 38, GRAY);                                                 // 画个横线
-        LCD_String(5, 240, "这是一个电阻屏测试程序", 12, WHITE, BLACK);                 // 显示文字
-        LCD_String(5, 255, "用于示范：触摸检测、坐标获取、画点", 12, WHITE, BLACK);     // 显示文字
-        LCD_String(5, 270, "如果发现坐标不对，按下左1按键进入校准", 12, WHITE, BLACK);  // 显示文字
-        LCD_String(5, 285, "电阻屏优点：适合油、潮湿、粉尘等环境", 12, WHITE, BLACK);   // 显示文字
-        LCD_String(5, 300, "电阻屏缺点：需要使用指尖等硬物触控", 12, WHITE, BLACK);     // 显示文字
-    }
-    else                                                                                // 横屏时的输出提示
-    {
-        LCD_Fill(0, 0, LCD_GetWidth(), LCD_GetHeight(), BLACK);                         // 整个背景填充颜色
-        LCD_String(95, 2, "触 摸 检 测", 24, WHITE, BLACK);                             // 显示标题
-        LCD_Line(0, 32, 320, 32, GRAY);                                                 // 画个横线
-        LCD_String(5, 160, "这是一个电阻屏测试程序", 12, WHITE, BLACK);                 // 显示文字
-        LCD_String(5, 175, "用于示范：触摸检测、坐标获取、画点", 12, WHITE, BLACK);     // 显示文字
-        LCD_String(5, 190, "如果发现坐标不对，单击左1按键进入校准", 12, WHITE, BLACK);  // 显示文字
-        LCD_String(5, 205, "电阻屏优点：适合油、潮湿、粉尘等环境", 12, WHITE, BLACK);   // 显示文字
-        LCD_String(5, 220, "电阻屏缺点：需要使用指尖等硬物触控", 12, WHITE, BLACK);     // 显示文字
-    }
+    lv_init();
+    lv_port_disp_init();
+    lv_port_indev_init();
 
+    HAL_TIM_Base_Start_IT(&htim6);
 
+    // 按钮
+    lv_obj_t * btn1 = lv_btn_create(lv_scr_act());
+    lv_obj_set_pos(btn1, 10, 10);
+    lv_obj_set_size(btn1, 120, 50);
 
+    // 按钮文本
+    lv_obj_t * label_btn1 = lv_label_create(btn1);
+    lv_obj_align(label_btn1, LV_ALIGN_CENTER, 0, 0);
+    lv_label_set_text(label_btn1, "test");
 
+    // 独立标签
+    lv_obj_t * label1 = lv_label_create(lv_scr_act());
+    lv_label_set_text(label1, "label");
+    lv_obj_align(label1, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_align_to(btn1, label1, LV_ALIGN_OUT_TOP_MID, 0, -20);
 
     /* USER CODE END 2 */
 
@@ -179,13 +177,21 @@ int main(void)
         /** 1ms延时 **/
         HAL_Delay(1 - 1);                                                  // 延时函数，参数：ms; 注意：CubeMX生成的HAL_Delay(), 函数内部为避免无效操作，会对传入参数+1，因此，如果只需要几ms延时建议传入参数时-1，如果需要大几百ms的非精准延时，那参数不-1也影响不大
 
+        /** LVGL任务处理 **/
+        static uint8_t lvglTime = 0;                                                   // 用于LVGL任务处理计时
+        if (lvglTime++ >= 5)                                                           // 每5ms执行一次
+        {
+            lv_timer_handler();                                                        // LVGL的任务处理函数，必须周期性调用，参数：无
+            lvglTime = 0;                                                              // 计时清零
+        }
+
         /** 检查触摸屏是否按下 **/
         if (XPT2046_IsPressed())                                           // 检查触摸屏是否按下; 返回：0-未按下、1-按下
         {
             LCD_DrawPoint(XPT2046_GetX(), XPT2046_GetY(), GREEN);          // 在按下的位置，画点; 用于测试
             static char str[20] = {0};                                     // 新建数组，用于存放坐标字符串
             sprintf(str, "X:%3d  Y:%3d", XPT2046_GetX(), XPT2046_GetY());  // 格式化坐标字符串
-            LCD_String(78, 40, str, 16, WHITE, BLACK);                     // 显示坐标字符串
+            LCD_String(10, 10, str, 16, WHITE, BLACK);                     // 显示坐标字符串
         }
 
         /** 重新校准触摸坐标; 方式1：单击左1按键 **/
@@ -318,7 +324,14 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
     if (htim->Instance == TIM6)                                        // 判断是哪个TIM产生的中断
     {
+        lv_tick_inc(1);                    // LVGL的时基更新函数，参数：ms
 
+        static uint16_t ledTime = 0;                  // 用于LED闪烁计时
+        if (ledTime++ >= 500)                         // 每500ms执行一次
+        {
+            HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_5);    // 控制绿色LED引脚电平翻转(PC5); 规律地闪烁LED，方便外部观察系统是否正常运行
+            ledTime = 0;                              // 计时清零
+        }
     }
 
 }
